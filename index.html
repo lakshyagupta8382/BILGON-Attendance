@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>BILGON Attendance</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--ink:#1d2330;--muted:#6b7280;--line:#e3e6eb;--brand:#1f4fd6;--ok:#15803d;--warn:#b45309;--bad:#b91c1c}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font:15px/1.45 system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#111827;color:#fff;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+  header b{margin-right:auto}
+  header button{background:#374151;color:#fff;border:0}
+  #who{font-size:12px;background:#1f4fd6;padding:2px 8px;border-radius:99px}
+  #net{font-size:12px;padding:2px 8px;border-radius:99px;background:#b45309;display:none}
+  nav{display:flex;gap:2px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+  nav button{border:0;background:none;padding:11px 12px;border-bottom:3px solid transparent;border-radius:0;font-weight:600;color:var(--muted);white-space:nowrap}
+  nav button.active{color:var(--brand);border-bottom-color:var(--brand)}
+  main{padding:12px;max-width:1100px;margin:0 auto;padding-bottom:40px}
+  button{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;color:inherit}
+  button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+  button.sm{padding:4px 9px;font-size:13px;margin:2px}
+  button.del{color:var(--bad);border-color:#fecaca}
+  button:disabled{opacity:.5}
+  .wide{width:100%;padding:12px;margin-bottom:10px}
+  input,select{font:inherit;padding:9px 10px;border:1px solid #cfd4dc;border-radius:8px;background:#fff;width:100%;color:inherit}
+  label{display:block;margin-bottom:10px;font-weight:600;font-size:13px}
+  label input,label select{margin-top:4px;font-weight:400}
+  .muted{color:var(--muted)} .small{font-size:12px} .bad{color:var(--bad)}
+  .empty{color:var(--muted);padding:18px;text-align:center}
+  .datebar{display:flex;gap:6px;align-items:center;margin-bottom:10px}
+  .datebar input{flex:1}
+  .counts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .counts span{background:#fff;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px}
+  .wcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .wtop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:8px}
+  .sv{font-size:12px;color:var(--ok);white-space:nowrap} .sv.pend{color:var(--warn)}
+  .seg{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:12px 0;font-weight:700;color:var(--muted);background:#fff;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button.on.P{background:#16a34a;color:#fff}.seg button.on.H{background:#d97706;color:#fff}.seg button.on.A{background:#dc2626;color:#fff}.seg button.on.L{background:#7c3aed;color:#fff}.seg button.on.O{background:#6b7280;color:#fff}
+  details{margin-top:8px} summary{font-size:13px;color:var(--muted);cursor:pointer}
+  .more{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;align-items:end}
+  .more label{margin:0}.more .full{grid-column:1/-1}.more button{grid-column:1/-1}
+  .box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;overflow-x:auto}
+  .box h3{margin:0 0 10px;font-size:15px}
+  .bar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  .bar h2{margin:0 auto 0 0;font-size:17px}
+  .bar input{width:auto}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc}
+  td.num,th.num{text-align:right}
+  .tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .tot div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .tot b{display:block;font-size:18px}.tot span{font-size:12px;color:var(--muted)}
+  .grid td,.grid th{padding:3px;text-align:center;font-size:11px;border:1px solid var(--line)}
+  .grid .nm{text-align:left;padding:3px 6px}
+  .c-P{background:#dcfce7;color:#166534;font-weight:700}.c-H{background:#fef3c7;color:#92400e;font-weight:700}.c-A{background:#fee2e2;color:#991b1b;font-weight:700}.c-L{background:#ede9fe;color:#5b21b6;font-weight:700}.c-O{background:#f3f4f6;color:#6b7280}
+  .times{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px;align-items:end}
+  .tbox{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .tbox span{font-size:11px;color:var(--muted);font-weight:600}
+  .tbox input{padding:7px 6px}
+  .tbox button{margin:0}
+  .hrs{text-align:center;background:#f3f4f6;border-radius:10px;padding:8px 10px;min-width:64px}
+  .hrs b{display:block;font-size:16px}.hrs span{font-size:11px;color:var(--muted)}
+  .hrs.late{background:#fee2e2;color:var(--bad)} .hrs.ok{background:#dcfce7;color:var(--ok)}
+  .times.lunch{padding-top:8px;border-top:1px dashed var(--line)}
+  .lunchbar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:6px 10px;margin-bottom:10px;font-size:13px}
+  .grid td.lt{box-shadow:inset 0 -3px 0 var(--bad)}
+  header .langBtn{background:#374151}
+  .prodline{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;cursor:pointer}
+  .prodline button{flex-shrink:0}
+  .daysum{display:grid;grid-template-columns:auto auto 1fr;gap:8px;margin-bottom:10px;align-items:stretch}
+  .daysum>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .daysum b{display:block;font-size:17px}.daysum span{font-size:11px;color:var(--muted)}
+  .daysum .dm{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+  .daysum .dm span{font-size:12px;color:var(--ink)} .daysum .dm b{display:inline;font-size:12px}
+  .more .full2{grid-column:2/-1}
+  .row{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+  .row select{flex:2}.row input{flex:1}
+  .row .x{color:var(--bad)}
+  @media(max-width:420px){.daysum{grid-template-columns:1fr 1fr}.daysum .dm{grid-column:1/-1}}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+  .p-ok{background:#dcfce7;color:var(--ok)}.p-grey{background:#f3f4f6;color:var(--muted)}
+  #login{min-height:100vh;display:none;align-items:center;justify-content:center;padding:20px}
+  #login .card{background:#fff;border-radius:16px;padding:26px;width:min(380px,100%);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+  #login label{text-align:left}
+  #splash{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#17181b;transition:opacity .45s}
+  #splash img{width:100%;height:auto;max-height:100%;object-fit:contain;animation:cvIn .6s ease-out;-webkit-mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
+  #splash.hide{opacity:0;pointer-events:none}
+  @keyframes cvIn{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+  dialog{border:0;border-radius:14px;padding:0;width:min(480px,94vw)}
+  dialog form{padding:16px} dialog h3{margin:0 0 12px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+  #dlgErr{color:var(--bad);font-weight:600}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw;z-index:20;text-align:center}
+  #toast.show{opacity:1} #toast.bad{background:var(--bad)}
+</style>
+</head>
+<body>
+
+<div id="splash"><img src="cover.jpg" alt="BILGON Attendance"></div>
+
+<div id="login"><div class="card">
+  <h2 style="margin:0 0 4px">🕒 Factory Attendance</h2>
+  <p class="muted small" style="margin-top:0">Apna mobile number (ya email) aur password daalo</p>
+  <label>Mobile number / ID<input id="lnum" type="text" placeholder="98XXXXXXXX" autocomplete="username" autocapitalize="off"></label>
+  <label>Password<input id="lpw" type="password" autocomplete="current-password"></label>
+  <button id="loginBtn" class="primary wide">Login</button>
+  <div id="loginErr" class="bad small"></div>
+  <button class="langBtn" style="margin-top:14px;background:none;border:0;color:#1f4fd6;text-decoration:underline"></button>
+</div></div>
+
+<div id="app" style="display:none">
+  <header><b>🕒 Attendance</b><span id="net">Offline</span><span id="who"></span><button class="sm langBtn"></button><button class="sm" id="logoutBtn">Logout</button></header>
+  <nav id="tabs"></nav>
+  <main id="view"></main>
+</div>
+
+<dialog id="dlg"><form id="dlgForm">
+  <h3 id="dlgTitle"></h3><div id="dlgBody"></div><div id="dlgErr"></div>
+  <div class="actions"><button type="button" id="dlgCancel">Cancel</button><button id="dlgOk" class="primary">Save</button></div>
+</form></dialog>
+<div id="toast"></div>
+
+<script type="module">
+import { CONFIG } from './config.js';
+import { startI18n } from './i18n.js';
+startI18n();
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, deleteDoc, getDocs, onSnapshot, query, where, limit, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+/* ---------------- setup ---------------- */
+const fb = initializeApp(CONFIG.firebase);
+const auth = getAuth(fb);
+const db = initializeFirestore(fb, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = x => { const v = parseFloat(x); return isNaN(v) ? 0 : v; };
+const r2 = x => Math.round(x * 100) / 100;
+const fmt = x => Number(x || 0).toLocaleString('en-IN', {maximumFractionDigits: 2});
+const rs = x => '₹' + Math.round(x || 0).toLocaleString('en-IN');
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d || 1); };
+const today = () => ymd(new Date());
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+const AUTH_ERR = {'auth/invalid-credential':'Number ya password galat hai.','auth/wrong-password':'Password galat hai.','auth/user-not-found':'Ye number registered nahi hai.','auth/too-many-requests':'Bahut baar galat try hua. Thodi der baad try karo.','auth/network-request-failed':'Internet nahi hai.'};
+const errMsg = e => AUTH_ERR[e?.code] || (e?.code === 'permission-denied' ? 'Iski permission nahi hai.' : String(e?.message || e));
+function toast(m, bad){ const t = $('#toast'); t.textContent = m; t.className = 'show' + (bad ? ' bad' : ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = '', 2800); }
+const loading = () => { $('#view').innerHTML = '<div class="empty">Loading…</div>'; };
+const fail = e => { $('#view').innerHTML = `<div class="empty bad">${esc(errMsg(e))}</div>`; };
+const bg = p => p.catch(e => toast('Save nahi hua: ' + errMsg(e), true));   // writes apply locally at once, sync in background
+
+// Cover page: kam se kam 1.5 sec dikhe, phir dheere se gayab
+const T0 = Date.now();
+function hideSplash(){ const sp = $('#splash'); if (!sp || sp.classList.contains('hide')) return; setTimeout(() => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 500); }, Math.max(0, 1500 - (Date.now() - T0))); }
+
+const S = {role:'', tab:'day', date:today(), month:today().slice(0, 7), advMonth:today().slice(0, 7), workers:[], models:[], records:{}, pending:{}, open:{}, unsubs:[]};
+window.S = S;
+
+/* ---------------- online/offline ---------------- */
+const netBadge = () => { $('#net').style.display = navigator.onLine ? 'none' : 'inline'; };
+addEventListener('online', netBadge); addEventListener('offline', netBadge);
+
+/* ---------------- auth ---------------- */
+const toEmail = v => { v = String(v || '').trim().toLowerCase().replace(/\s+/g, ''); if (v.includes('@')) return v; return (/^[\d+\-]+$/.test(v) ? v.replace(/\D/g, '').slice(-10) : v) + '@' + CONFIG.emailDomain; };
+// Role: Firebase rules jo padhne de. Owner 'pay' padh sakta hai, head sirf 'workers'.
+async function roleFor(){
+  try { await getDocs(query(collection(db, 'pay'), limit(1))); return 'admin'; } catch (e) {}
+  try { await getDocs(query(collection(db, 'workers'), limit(1))); return 'head'; } catch (e) {}
+  return '';
+}
+$('#loginBtn').onclick = async () => {
+  const raw = $('#lnum').value.trim(), pw = $('#lpw').value;
+  $('#loginErr').textContent = '';
+  if (!raw) { $('#loginErr').textContent = 'Mobile number / ID daalo.'; return; }
+  if (!pw) { $('#loginErr').textContent = 'Password daalo.'; return; }
+  $('#loginBtn').disabled = true;
+  try { await signInWithEmailAndPassword(auth, toEmail(raw), pw); }
+  catch (e) { $('#loginErr').textContent = errMsg(e); }
+  finally { $('#loginBtn').disabled = false; }
+};
+$('#lpw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginBtn').click(); });
+$('#logoutBtn').onclick = () => { stopWatch(); signOut(auth); };
+
+onAuthStateChanged(auth, async user => {
+  if (!user) { hideSplash(); $('#app').style.display = 'none'; $('#login').style.display = 'flex'; return; }
+  const role = await roleFor();
+  hideSplash();
+  if (!role) { signOut(auth); $('#login').style.display = 'flex'; $('#loginErr').textContent = 'Is number ko access nahi diya gaya hai (ya internet nahi hai).'; return; }
+  S.role = role;
+  $('#login').style.display = 'none'; $('#app').style.display = 'block';
+  $('#who').textContent = role === 'admin' ? 'Owner' : 'Head';
+  netBadge(); renderTabs(); loadSettings(); go('day');
+});
+
+/* ---------------- tabs ---------------- */
+const TABS = [['day','Attendance'], ['month','Report'], ['adv','Advance'], ['workers','Workers'], ['models','Models']];
+function renderTabs(){
+  const t = S.role === 'admin' ? TABS : TABS.slice(0, 1);
+  $('#tabs').innerHTML = t.map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('');
+  $('#tabs').style.display = t.length > 1 ? 'flex' : 'none';
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.k));
+}
+function go(k){
+  S.tab = k; stopWatch();
+  $('#tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.k === k));
+  if (k === 'day') watchDay(); else if (k === 'month') loadMonth(S.month); else if (k === 'adv') loadAdv(S.advMonth); else if (k === 'models') loadModels(); else loadWorkers();
+}
+function stopWatch(){ S.unsubs.forEach(u => u()); S.unsubs = []; }
+
+/* ---------------- modal ---------------- */
+$('#dlgCancel').onclick = () => $('#dlg').close();
+function openModal({title, body, ok = 'Save', danger = false, onSubmit}){
+  $('#dlgTitle').textContent = title; $('#dlgBody').innerHTML = body; $('#dlgErr').textContent = '';
+  const b = $('#dlgOk'); b.textContent = ok; b.className = danger ? 'danger' : 'primary';
+  $('#dlgForm').onsubmit = async e => {
+    e.preventDefault(); b.disabled = true;
+    try { const r = await onSubmit($('#dlgForm')); if (typeof r === 'string') { $('#dlgErr').textContent = r; return; } $('#dlg').close(); }
+    catch (err) { $('#dlgErr').textContent = errMsg(err); }
+    finally { b.disabled = false; }
+  };
+  $('#dlg').showModal();
+}
+const val = (f, k) => f.elements[k].value;
+function confirmDelete(what, extra, doIt){
+  openModal({title: 'Delete: ' + what, ok: 'Delete forever', danger: true,
+    body: `<p>⚠️ Ye <b>permanently delete</b> ho jayega.</p>${extra || ''}<label>Confirm ke liye <b>DELETE</b> type karo<input name="c" autocomplete="off"></label>`,
+    onSubmit: async f => { if (val(f, 'c').trim() !== 'DELETE') return 'DELETE (capital letters) type karo.'; await doIt(); }});
+}
+
+/* ================= ATTENDANCE (live) ================= */
+function headMin(){ const d = new Date(); d.setDate(d.getDate() - CONFIG.headBackDays); return ymd(d); }
+function headOk(date){ return S.role !== 'head' || (date >= headMin() && date <= today()); }
+const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const mins = (from, to) => { const [a, b] = from.split(':').map(Number), [c, d] = to.split(':').map(Number); let m = (c * 60 + d) - (a * 60 + b); if (m < 0) m += 1440; return m; };   // raat ki shift midnight cross karti hai
+const lunchTaken = r => (r && r.lo && r.li) ? mins(r.lo, r.li) : null;                       // lunch mein kitne minute gaye
+const lunchLate = r => { const t = lunchTaken(r); return t === null ? 0 : Math.max(0, t - num(S.set.lunchMins)); };
+function hours(r){                                                                            // kaam ke ghante = aaya→gaya, minus lunch
+  if (!r || !r.in || !r.out) return null;
+  return r2(Math.max(0, mins(r.in, r.out) - (lunchTaken(r) || 0)) / 60);
+}
+const hm = m => m >= 60 ? Math.floor(m / 60) + ' ghanta ' + (m % 60 ? (m % 60) + ' min' : '') : m + ' min';
+
+/* ---- settings (owner set karta hai): lunch kitne minute ka, late pe kitna katna ---- */
+S.set = {lunchMins: 60, lunchCut: 0};
+async function loadSettings(){ try { const d = await getDoc(doc(db, 'meta', 'att_settings')); if (d.exists()) S.set = {...S.set, ...d.data()}; if (S.tab === 'day') renderDay(); } catch (e) {} }
+window.settingsModal = () => openModal({title: '🍱 Lunch setting',
+  body: `<label>Lunch break kitne minute ka hai<input name="lm" type="number" min="0" max="240" step="5" value="${num(S.set.lunchMins)}"></label>
+    <label>Lunch se late aane pe katna (₹ per ghanta late) <input name="lc" type="number" min="0" step="1" value="${num(S.set.lunchCut) || ''}" placeholder="0 = mat kaato, sirf dikhao"></label>
+    <p class="small muted" style="margin:0">Jaise lunch 60 min hai aur worker 2 ghante baad aaya, toh 60 min late. ₹50/ghanta rakha toh ₹50 salary se katega.</p>`,
+  onSubmit: async f => {
+    const lm = Math.max(0, Math.min(240, Math.round(num(val(f, 'lm'))))), lc = Math.max(0, Math.round(num(val(f, 'lc'))));
+    await setDoc(doc(db, 'meta', 'att_settings'), {lunchMins: lm, lunchCut: lc}); S.set = {lunchMins: lm, lunchCut: lc}; toast('✓ Saved'); renderDay();
+  }});
+const modelName = id => (S.models.find(m => m.id === id) || {}).name || '(model hata diya)';
+const pcs = r => (r && r.prod || []).reduce((s, x) => s + num(x.q), 0);
+function watchDay(){
+  if (!headOk(S.date)) S.date = today();
+  loading(); S.workers = null; S.records = {}; S.pending = {};
+  S.unsubs.push(onSnapshot(collection(db, 'models'), snap => {
+    S.models = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(m => !m.deleted).sort(byName); renderDay();
+  }, fail));
+  S.unsubs.push(onSnapshot(collection(db, 'workers'), snap => {
+    S.workers = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(w => w.active !== false).sort(byName);
+    renderDay();
+  }, fail));
+  S.unsubs.push(onSnapshot(query(collection(db, 'attendance'), where('date', '==', S.date)), {includeMetadataChanges: true}, snap => {
+    const rec = {}, pend = {};
+    snap.docs.forEach(d => { const x = d.data(); rec[x.workerId] = x; if (d.metadata.hasPendingWrites) pend[x.workerId] = 1; });
+    S.records = rec; S.pending = pend; renderDay();
+  }, fail));
+}
+function setDate(d){ if (!headOk(d)) { toast('Head sirf aaj aur pichle ' + CONFIG.headBackDays + ' din ki attendance laga sakta hai.'); renderDay(); return; } S.date = d; stopWatch(); watchDay(); }
+window.shiftDay = n => { const d = parse(S.date); d.setDate(d.getDate() + n); setDate(ymd(d)); };
+window.pickDate = v => { if (v) setDate(v); };
+
+let deferred = false;
+const typing = () => { const ae = document.activeElement; return !!(ae && ae.closest && ae.closest('#view .wcard') && ae.tagName === 'INPUT'); };
+function renderDay(){
+  if (S.tab !== 'day' || !S.workers) return;
+  if (typing()) { deferred = true; return; }   // don't wipe what user is typing
+  const ws = S.workers, recs = S.records;
+  const cnt = {P:0, H:0, A:0, L:0, O:0, none:0};
+  ws.forEach(w => { const r = recs[w.id]; r && r.s ? cnt[r.s]++ : cnt.none++; });
+  const byModel = {}; let totalPcs = 0, totalHrs = 0;
+  ws.forEach(w => { const r = recs[w.id]; (r && r.prod || []).forEach(x => { byModel[x.m] = (byModel[x.m] || 0) + num(x.q); totalPcs += num(x.q); }); totalHrs += hours(r) || 0; });
+  const lateN = ws.filter(w => lunchLate(recs[w.id]) > 0).length, outN = ws.filter(w => { const r = recs[w.id]; return r && r.lo && !r.li; }).length;
+  $('#view').innerHTML = `
+  <div class="datebar"><button onclick="shiftDay(-1)">◀</button>
+    <input type="date" value="${S.date}" ${S.role === 'head' ? `min="${headMin()}" max="${today()}"` : ''} onchange="pickDate(this.value)">
+    <button onclick="shiftDay(1)">▶</button><b>${DAYS[parse(S.date).getDay()]}</b></div>
+  <div class="counts"><span>✅ P ${cnt.P}</span><span>🌗 H ${cnt.H}</span><span>❌ A ${cnt.A}</span><span>🟣 L ${cnt.L}</span><span>Off ${cnt.O}</span><span class="muted">Baaki ${cnt.none}</span></div>
+  <div class="daysum"><div><b>${fmt(totalPcs)}</b><span>Aaj ke pieces</span></div><div><b>${fmt(totalHrs)} h</b><span>Total ghante</span></div>
+    <div class="dm">${Object.keys(byModel).length ? Object.keys(byModel).map(m => `<span>${esc(modelName(m))}: <b>${fmt(byModel[m])}</b></span>`).join('') : '<span class="muted">Abhi koi production entry nahi</span>'}</div></div>
+  <div class="lunchbar"><span>🍱 Lunch: <b>${num(S.set.lunchMins)} min</b>${lateN ? ` · <span class="bad">⚠ ${lateN} late aaye</span>` : ''}${outN ? ` · ${outN} abhi lunch pe` : ''}</span>${S.role === 'admin' ? '<button class="sm" onclick="settingsModal()">⚙ Setting</button>' : ''}</div>
+  ${ws.length ? `<div class="two"><button class="primary wide" onclick="markAll()">✔ Baaki sab Present</button><button class="wide" onclick="lunchAll()">🍱 Sab lunch gaye</button></div>` + ws.map(w => card(w, recs[w.id] || {})).join('')
+    : `<div class="empty">Koi worker nahi. ${S.role === 'admin' ? 'Workers tab mein add karo.' : 'Owner se workers add karwao.'}</div>`}`;
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (deferred && !typing()) { deferred = false; renderDay(); } }, 60));
+
+function card(w, r){
+  const h = hours(r), p = r.prod || [];
+  const st = (r.s || r.in || p.length) ? (S.pending[w.id] ? '<span class="sv pend">⏳ sync baaki</span>' : '<span class="sv">✓ saved</span>') : '';
+  return `<div class="wcard"><div class="wtop"><div><b>${esc(w.name)}</b><div class="small muted">${esc(w.role || '')}${S.role === 'admin' && r.by ? ' · by ' + esc(r.by) : ''}</div></div>${st}</div>
+  <div class="seg">${['P','H','A','L','O'].map(s => `<button class="${s} ${r.s === s ? 'on' : ''}" onclick="mark('${w.id}','${s}')">${s === 'O' ? 'Off' : s}</button>`).join('')}</div>
+  <div class="times">
+    <div class="tbox"><span>Aaya</span><input type="time" value="${esc(r.in || '')}" onchange="setTime('${w.id}','in',this.value)"><button class="sm" onclick="stamp('${w.id}','in')">Abhi</button></div>
+    <div class="tbox"><span>Gaya</span><input type="time" value="${esc(r.out || '')}" onchange="setTime('${w.id}','out',this.value)"><button class="sm" onclick="stamp('${w.id}','out')">Abhi</button></div>
+    <div class="hrs"><b>${h === null ? '—' : fmt(h) + ' h'}</b><span>Kaam</span></div>
+  </div>
+  ${(r.s === 'P' || r.s === 'H' || r.lo) ? `<div class="times lunch">
+    <div class="tbox"><span>🍱 Lunch gaya</span><input type="time" value="${esc(r.lo || '')}" onchange="setTime('${w.id}','lo',this.value)"><button class="sm" onclick="stamp('${w.id}','lo')">Abhi</button></div>
+    <div class="tbox"><span>Lunch se aaya</span><input type="time" value="${esc(r.li || '')}" onchange="setTime('${w.id}','li',this.value)"><button class="sm" onclick="stamp('${w.id}','li')">Abhi</button></div>
+    ${lunchBadge(r)}
+  </div>` : ''}
+  <div class="prodline" onclick="prodModal('${w.id}')"><div>🔧 ${p.length ? `<b>${fmt(pcs(r))} pcs</b> <span class="small muted">${p.map(x => `${esc(modelName(x.m))} ×${fmt(x.q)}`).join(', ')}</span>` : '<span class="muted">Production: kuch nahi</span>'}</div><button class="sm">${p.length ? 'Edit' : '+ Pieces'}</button></div>
+  <details ${S.open[w.id] ? 'open' : ''} ontoggle="S.open['${w.id}']=this.open"><summary>OT · Note ${r.ot || r.note ? '✎' : ''}</summary><div class="more">
+    <label>OT hrs<input type="number" step="0.5" min="0" id="ot${w.id}" value="${r.ot || ''}"></label>
+    <label class="full2">Note<input id="nt${w.id}" value="${esc(r.note || '')}"></label>
+    <button class="primary" onclick="saveMore('${w.id}')">Save</button></div></details></div>`;
+}
+function lunchBadge(r){
+  if (r.lo && !r.li) return '<div class="hrs"><b>🍱</b><span>Lunch pe</span></div>';
+  const t = lunchTaken(r); if (t === null) return '<div class="hrs"><b>—</b><span>Lunch</span></div>';
+  const late = lunchLate(r);
+  return late ? `<div class="hrs late"><b>+${late}m</b><span>Late</span></div>` : `<div class="hrs ok"><b>✓</b><span>${t} min</span></div>`;
+}
+function writeRec(wid, rec){
+  const ref = doc(db, 'attendance', S.date + '_' + wid);
+  const prod = (rec.prod || []).map(x => ({m: String(x.m), q: Math.round(num(x.q))})).filter(x => x.m && x.q > 0).slice(0, 30);
+  const tm = v => /^\d{2}:\d{2}$/.test(String(v || '')) ? String(v) : '';
+  const data = {date: S.date, workerId: wid, s: rec.s || '', in: tm(rec.in), out: tm(rec.out), lo: tm(rec.lo), li: tm(rec.li), ot: num(rec.ot) > 0 ? Math.min(24, num(rec.ot)) : 0,
+    note: String(rec.note || '').slice(0, 200), prod, by: S.role === 'admin' ? 'owner' : 'head', at: serverTimestamp()};
+  if (!data.s && !data.in && !data.out && !data.lo && !data.li && !data.ot && !data.note && !prod.length) return deleteDoc(ref);
+  return setDoc(ref, data);
+}
+const cur = wid => S.records[wid] || {};
+// P / H dabate hi "Aaya" ka time apne aap (sirf aaj ki date pe, aur agar pehle se time nahi hai)
+window.mark = (wid, s) => {
+  const c = cur(wid), ns = c.s === s ? '' : s, n = {...c, s: ns};
+  if ((ns === 'P' || ns === 'H') && !c.in && S.date === today()) { n.in = nowHM(); toast('✓ ' + (S.workers.find(w => w.id === wid)?.name || '') + ' — Aaya: ' + n.in); }
+  bg(writeRec(wid, n));
+};
+window.lunchAll = () => {
+  if (S.date !== today()) { toast('Ye sirf aaj ki date pe chalta hai.'); return; }
+  const list = S.workers.filter(w => { const c = cur(w.id); return (c.s === 'P' || c.s === 'H') && !c.lo && !c.out; });
+  if (!list.length) { toast('Koi present worker baaki nahi jiska lunch lagana ho.'); return; }
+  const t = nowHM(); list.forEach(w => bg(writeRec(w.id, {...cur(w.id), lo: t}))); toast('🍱 ' + list.length + ' log lunch gaye: ' + t);
+};
+window.setTime = (wid, k, v) => { const c = cur(wid); const n = {...c, [k]: v}; if (k === 'in' && v && !c.s) n.s = 'P'; bg(writeRec(wid, n)); };
+window.stamp = (wid, k) => {
+  if (S.date !== today()) { toast('"Abhi" sirf aaj ki date pe chalta hai. Time haath se bharo.'); return; }
+  const c = cur(wid); const n = {...c, [k]: nowHM()}; if (k === 'in' && !c.s) n.s = 'P';
+  bg(writeRec(wid, n)); toast(({in: 'Aaya: ', out: 'Gaya: ', lo: '🍱 Lunch gaya: ', li: 'Lunch se aaya: '})[k] + nowHM());
+};
+window.saveMore = wid => {
+  const c = cur(wid);
+  const n = {...c, ot: $('#ot' + wid).value, note: $('#nt' + wid).value};
+  document.activeElement?.blur?.(); deferred = false; S.open[wid] = false;
+  bg(writeRec(wid, n)); renderDay();
+};
+window.markAll = () => {
+  const list = S.workers.filter(w => !cur(w.id).s);
+  if (!list.length) { toast('Sab already mark ho chuke hain.'); return; }
+  const t = S.date === today() ? nowHM() : '';
+  list.forEach(w => { const c = cur(w.id); bg(writeRec(w.id, {...c, s: 'P', in: c.in || t})); });
+  if (t) toast('✓ ' + list.length + ' Present — Aaya: ' + t);
+};
+function prodRow(m = '', q = ''){
+  const ms = S.models.filter(x => x.active !== false || x.id === m);
+  return `<div class="row prow"><select class="pm">${ms.map(x => `<option value="${x.id}" ${x.id === m ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+    <input class="pq" type="number" inputmode="numeric" min="0" step="1" placeholder="pcs" value="${q}"><button type="button" class="x" onclick="this.parentElement.remove()">✕</button></div>`;
+}
+window.addProdRow = () => document.getElementById('pRows').insertAdjacentHTML('beforeend', prodRow());
+window.prodModal = wid => {
+  if (!S.models.some(m => m.active !== false)) { toast(S.role === 'admin' ? 'Pehle "Models" tab mein stabilizer models add karo.' : 'Owner se pehle models add karwao.', true); return; }
+  const w = S.workers.find(x => x.id === wid), c = cur(wid), p = c.prod || [];
+  openModal({title: '🔧 ' + w.name + ' — ' + S.date, ok: 'Save',
+    body: `<p class="small muted" style="margin-top:0">Is worker ne aaj kis model ke kitne pieces banaye?</p>
+      <div id="pRows">${p.length ? p.map(x => prodRow(x.m, x.q)).join('') : prodRow()}</div>
+      <button type="button" class="sm" onclick="addProdRow()">+ Aur model</button>`,
+    onSubmit: async f => {
+      const merged = {};
+      f.querySelectorAll('.prow').forEach(r => { const m = r.querySelector('.pm').value, q = Math.round(num(r.querySelector('.pq').value)); if (m && q > 0) merged[m] = (merged[m] || 0) + q; });
+      bg(writeRec(wid, {...cur(wid), prod: Object.keys(merged).map(m => ({m, q: merged[m]}))}));
+    }});
+};
+
+/* ================= OWNER: REPORT & SALARY ================= */
+const daysInMonth = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+const monthDates = ym => Array.from({length: daysInMonth(ym)}, (_, i) => ym + '-' + pad(i + 1));
+const monthLabel = ym => parse(ym).toLocaleString('en-IN', {month: 'long', year: 'numeric'});
+async function fetchMonth(ym){
+  const [w, p, a, ad, md] = await Promise.all([
+    getDocs(collection(db, 'workers')), getDocs(collection(db, 'pay')),
+    getDocs(query(collection(db, 'attendance'), where('date', '>=', ym + '-01'), where('date', '<=', ym + '-31'))),
+    getDocs(query(collection(db, 'advances'), where('date', '>=', ym + '-01'), where('date', '<=', ym + '-31'))),
+    getDocs(collection(db, 'models'))]);
+  const pay = {}; p.docs.forEach(d => pay[d.id] = d.data());
+  S.models = md.docs.map(d => ({id: d.id, ...d.data()})).sort(byName);   // report: hataye hue models ka naam bhi chahiye
+  return {
+    workers: w.docs.map(d => ({id: d.id, ...d.data(), ...(pay[d.id] || {})})),
+    att: a.docs.map(d => d.data()),
+    advances: ad.docs.map(d => ({id: d.id, ...d.data()}))
+  };
+}
+/* Daily: rate × (P + ½H).  Monthly: salary ÷ days-in-month × (P + ½H + Off).  OT = hrs × OT rate.  Minus that month's advances. */
+function summary(w, d, ym){
+  const c = {P:0, H:0, A:0, L:0, O:0, ot:0, marked:0, hrs:0, pcs:0, prod:{}, late:0, lateDays:0};
+  d.att.forEach(a => {
+    if (a.workerId !== w.id) return;
+    if (a.s) { c[a.s]++; c.marked++; }
+    c.ot += num(a.ot); c.hrs += hours(a) || 0;
+    const lt = lunchLate(a); if (lt) { c.late += lt; c.lateDays++; }
+    (a.prod || []).forEach(x => { c.prod[x.m] = (c.prod[x.m] || 0) + num(x.q); c.pcs += num(x.q); });
+    if (a.prod && a.prod.length) c.marked++;
+  });
+  const workDays = c.P + 0.5 * c.H, rate = num(w.rate);
+  const base = w.payType === 'monthly' ? rate / daysInMonth(ym) * (workDays + c.O) : rate * workDays;
+  const otPay = c.ot * num(w.otRate);
+  const adv = d.advances.filter(a => a.workerId === w.id).reduce((s, a) => s + num(a.amount), 0);
+  const cut = r2(c.late / 60 * num(S.set.lunchCut));   // lunch late ka katna (setting 0 ho toh 0)
+  return Object.assign(c, {base: r2(base), otPay: r2(otPay), adv, cut, net: r2(base + otPay - adv - cut)});
+}
+window.loadMonth = async ym => { if (!ym) return; loading(); try { S.mon = await fetchMonth(ym); S.month = ym; renderMonth(); } catch (e) { fail(e); } };
+function renderMonth(){
+  const d = S.mon, ym = S.month, dates = monthDates(ym);
+  const rows = d.workers.slice().sort(byName).map(w => ({w, s: summary(w, d, ym)})).filter(r => r.w.active !== false || r.s.marked);
+  const t = rows.reduce((a, r) => ({g: a.g + r.s.base + r.s.otPay, adv: a.adv + r.s.adv + r.s.cut, net: a.net + r.s.net}), {g: 0, adv: 0, net: 0});
+  const recOf = (wid, date) => d.att.find(a => a.workerId === wid && a.date === date);
+  const usedModels = S.models.filter(m => rows.some(r => r.s.prod[m.id]));
+  d.att.forEach(a => (a.prod || []).forEach(x => { if (!usedModels.some(m => m.id === x.m)) usedModels.push({id: x.m, name: modelName(x.m)}); }));
+  const mTot = {}; rows.forEach(r => Object.keys(r.s.prod).forEach(m => mTot[m] = (mTot[m] || 0) + r.s.prod[m]));
+  const allPcs = Object.values(mTot).reduce((a, b) => a + b, 0);
+  $('#view').innerHTML = `
+  <div class="bar"><h2>Report & Salary</h2><input type="month" value="${ym}" onchange="loadMonth(this.value)"></div>
+  <div class="tot"><div><b>${rs(t.g)}</b><span>Total salary</span></div><div><b>${rs(t.adv)}</b><span>Advance + late kata</span></div><div><b>${rs(t.net)}</b><span>Dena hai</span></div></div>
+  <div class="box"><h3>Salary — ${monthLabel(ym)}</h3>${rows.length ? `<table>
+    <tr><th>Worker</th><th class="num">P</th><th class="num">H</th><th class="num">A</th><th class="num">L</th><th class="num">Off</th><th class="num">Ghante</th><th class="num">OT h</th><th class="num">Lunch late</th><th class="num">Salary</th><th class="num">OT ₹</th><th class="num">Adv</th>${num(S.set.lunchCut) ? '<th class="num">Late kata</th>' : ''}<th class="num">Net</th></tr>
+    ${rows.map(({w, s}) => `<tr><td><b>${esc(w.name)}</b><div class="small muted">${w.payType === 'monthly' ? rs(w.rate) + '/mo' : rs(w.rate) + '/day'}</div></td>
+      <td class="num">${s.P}</td><td class="num">${s.H}</td><td class="num">${s.A}</td><td class="num">${s.L}</td><td class="num">${s.O}</td><td class="num">${fmt(s.hrs)}</td><td class="num">${fmt(s.ot)}</td><td class="num ${s.late ? 'bad' : ''}">${s.late ? hm(s.late) + '<div class="small">' + s.lateDays + ' din</div>' : '—'}</td>
+      <td class="num">${rs(s.base)}</td><td class="num">${rs(s.otPay)}</td><td class="num bad">${s.adv ? '−' + rs(s.adv) : '—'}</td>${num(S.set.lunchCut) ? `<td class="num bad">${s.cut ? '−' + rs(s.cut) : '—'}</td>` : ''}<td class="num"><b>${rs(s.net)}</b></td></tr>`).join('')}
+  </table><p class="small muted">Daily: rate × (P + ½H). Monthly: salary ÷ ${daysInMonth(ym)} × (P + ½H + Off); Absent aur Leave katte hain. OT = hours × OT rate. Ghante = Aaya se Gaya tak, lunch ka time hata ke. Lunch late = lunch ${num(S.set.lunchMins)} min se jitna zyada liya${num(S.set.lunchCut) ? ` (₹${num(S.set.lunchCut)} per ghanta kata)` : ' (sirf dikhaya, kata nahi)'}.</p>` : '<div class="empty">Koi data nahi.</div>'}</div>
+  <div class="box"><h3>🔧 Production — ${monthLabel(ym)} (total ${fmt(allPcs)} pcs)</h3>${usedModels.length ? `<table>
+    <tr><th>Worker</th>${usedModels.map(m => `<th class="num">${esc(m.name)}</th>`).join('')}<th class="num">Total</th><th class="num">Pcs / ghanta</th></tr>
+    ${rows.filter(r => r.s.pcs).sort((a, b) => b.s.pcs - a.s.pcs).map(({w, s}) => `<tr><td><b>${esc(w.name)}</b></td>${usedModels.map(m => `<td class="num">${s.prod[m.id] ? fmt(s.prod[m.id]) : '—'}</td>`).join('')}
+      <td class="num"><b>${fmt(s.pcs)}</b></td><td class="num">${s.hrs ? fmt(r2(s.pcs / s.hrs)) : '—'}</td></tr>`).join('')}
+    <tr><td><b>Total</b></td>${usedModels.map(m => `<td class="num"><b>${fmt(mTot[m.id] || 0)}</b></td>`).join('')}<td class="num"><b>${fmt(allPcs)}</b></td><td></td></tr>
+  </table><p class="small muted">Sabse zyada pieces wala worker upar hai.</p>` : '<div class="empty">Is mahine koi production entry nahi.</div>'}</div>
+  ${rows.length ? `<div class="box"><h3>Register</h3><table class="grid"><tr><th class="nm">Worker</th>${dates.map(x => `<th>${+x.slice(8)}<br>${DAYS[parse(x).getDay()][0]}</th>`).join('')}</tr>
+    ${rows.map(({w}) => `<tr><td class="nm">${esc(w.name)}</td>${dates.map(x => { const r = recOf(w.id, x), s = r && r.s; return `<td class="${s ? 'c-' + s : ''}${lunchLate(r) ? ' lt' : ''}" title="${r && hours(r) ? hours(r) + 'h' : ''}${r && pcs(r) ? ' · ' + pcs(r) + ' pcs' : ''}">${s === 'O' ? '–' : (s || '')}</td>`; }).join('')}</tr>`).join('')}
+  </table></div>` : ''}`;
+}
+
+/* ================= OWNER: MODELS ================= */
+window.loadModels = async () => { loading(); try { const md = await getDocs(collection(db, 'models')); S.models = md.docs.map(d => ({id: d.id, ...d.data()})).filter(m => !m.deleted).sort(byName); renderModels(); } catch (e) { fail(e); } };
+function renderModels(){
+  const ms = S.models.slice().sort((a, b) => (a.active === false) - (b.active === false) || byName(a, b));
+  $('#view').innerHTML = `
+  <div class="bar"><h2>Stabilizer Models</h2><button class="primary" onclick="modelModal()">+ Naya model</button></div>
+  <p class="small muted">Yahi list production entry mein dikhti hai. Model band ho jaye toh <b>Inactive</b> karo, purane records mein naam bacha rahega.</p>
+  <div class="box">${ms.length ? `<table><tr><th>Model</th><th>Status</th><th></th></tr>
+    ${ms.map(m => `<tr><td><b>${esc(m.name)}</b></td><td>${m.active === false ? '<span class="pill p-grey">Inactive</span>' : '<span class="pill p-ok">Active</span>'}</td>
+      <td><button class="sm" onclick="modelModal('${m.id}')">Rename</button><button class="sm" onclick="toggleModel('${m.id}')">${m.active === false ? 'Activate' : 'Inactive'}</button>
+      <button class="sm del" onclick="delModel('${m.id}')">Delete</button></td></tr>`).join('')}</table>` : '<div class="empty">Abhi koi model nahi. Jaise "5 kVA Mainline", "AC Stabilizer 4 kVA".</div>'}</div>`;
+}
+window.modelModal = id => {
+  const m = id ? S.models.find(x => x.id === id) : null;
+  openModal({title: m ? 'Rename — ' + m.name : 'Naya model',
+    body: `<label>Model ka naam<input name="nm" required value="${esc(m?.name)}" placeholder="e.g. 5 kVA Mainline"></label>`,
+    onSubmit: async f => {
+      const name = val(f, 'nm').trim().slice(0, 60); if (!name) return 'Naam daalo.';
+      if (S.models.some(x => x.id !== m?.id && String(x.name).toLowerCase() === name.toLowerCase())) return 'Ye model pehle se hai.';
+      // merge: BILGON ka BOM aur ready stock same document mein hai — use mitana nahi hai
+      bg(m ? setDoc(doc(db, 'models', m.id), {name}, {merge: true}) : setDoc(doc(collection(db, 'models')), {name, active: true, bom: [], stock: 0, deleted: false}));
+      toast('✓ Saved'); loadModels();
+    }});
+};
+window.toggleModel = id => { const m = S.models.find(x => x.id === id); bg(setDoc(doc(db, 'models', id), {active: m.active === false}, {merge: true})); loadModels(); };
+window.delModel = id => { const m = S.models.find(x => x.id === id);
+  confirmDelete(m.name, '<p class="small">Model BILGON ke <b>Recently deleted</b> mein jayega, wahan se wapas aa sakta hai. Sirf band karna hai toh <b>Inactive</b> karo.</p>',
+    async () => { bg(setDoc(doc(db, 'models', id), {deleted: true, deletedAt: serverTimestamp()}, {merge: true})); toast('🗑 BILGON ke "Recently deleted" mein gaya'); loadModels(); }); };
+
+/* ================= OWNER: ADVANCE ================= */
+window.loadAdv = async ym => { if (!ym) return; loading(); try { S.adv = await fetchMonth(ym); S.advMonth = ym; renderAdv(); } catch (e) { fail(e); } };
+function renderAdv(){
+  const d = S.adv, wn = id => (d.workers.find(w => w.id === id) || {}).name || '(deleted)';
+  const list = d.advances.slice().sort((a, b) => b.date.localeCompare(a.date));
+  const total = list.reduce((s, a) => s + num(a.amount), 0);
+  $('#view').innerHTML = `
+  <div class="bar"><h2>Advance</h2><input type="month" value="${S.advMonth}" onchange="loadAdv(this.value)"><button class="primary" onclick="advModal()">+ Advance diya</button></div>
+  <p class="small muted">Jis mahine diya, usi mahine ki salary se katega.</p>
+  <div class="box"><h3>${monthLabel(S.advMonth)} — ${rs(total)}</h3>${list.length ? `<table><tr><th>Date</th><th>Worker</th><th class="num">Amount</th><th>Note</th><th></th></tr>
+    ${list.map(a => `<tr><td>${esc(a.date)}</td><td>${esc(wn(a.workerId))}</td><td class="num"><b>${rs(a.amount)}</b></td><td class="small">${esc(a.note)}</td>
+    <td><button class="sm del" onclick="delAdv('${a.id}')">Delete</button></td></tr>`).join('')}</table>` : '<div class="empty">Koi advance nahi.</div>'}</div>`;
+}
+window.advModal = () => {
+  const ws = S.adv.workers.filter(w => w.active !== false).sort(byName);
+  if (!ws.length) { toast('Pehle worker add karo.'); return; }
+  openModal({title: 'Advance diya',
+    body: `<label>Worker<select name="w">${ws.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select></label>
+      <div class="two"><label>Amount ₹<input name="amt" type="number" min="1" step="1" required></label><label>Date<input name="date" type="date" value="${today()}" required></label></div>
+      <label>Note<input name="note"></label>`,
+    onSubmit: async f => {
+      const amt = Math.round(num(val(f, 'amt'))); if (amt <= 0) return 'Amount daalo.';
+      const date = val(f, 'date');
+      bg(setDoc(doc(collection(db, 'advances')), {workerId: val(f, 'w'), amount: amt, date, note: val(f, 'note').trim().slice(0, 200), at: serverTimestamp()}));
+      toast('✓ Saved'); loadAdv(date.slice(0, 7));
+    }});
+};
+window.delAdv = id => { const a = S.adv.advances.find(x => x.id === id);
+  confirmDelete('Advance ' + rs(a.amount), '', async () => { bg(deleteDoc(doc(db, 'advances', id))); toast('Deleted'); loadAdv(S.advMonth); }); };
+
+/* ================= OWNER: WORKERS ================= */
+async function fetchWorkers(){
+  const [w, p] = await Promise.all([getDocs(collection(db, 'workers')), getDocs(collection(db, 'pay'))]);
+  const pay = {}; p.docs.forEach(d => pay[d.id] = d.data());
+  return w.docs.map(d => ({id: d.id, ...d.data(), ...(pay[d.id] || {})}));
+}
+window.loadWorkers = async () => { loading(); try { S.wl = await fetchWorkers(); renderWorkers(); } catch (e) { fail(e); } };
+function renderWorkers(){
+  const ws = S.wl.slice().sort((a, b) => (a.active === false) - (b.active === false) || byName(a, b));
+  $('#view').innerHTML = `
+  <div class="bar"><h2>Workers</h2><button class="primary" onclick="workerModal()">+ Naya worker</button></div>
+  <p class="small muted">Head ko sirf naam aur kaam dikhta hai, salary nahi. Kaam chhod de toh <b>Inactive</b> karo, record bacha rahega.</p>
+  <div class="box">${ws.length ? `<table><tr><th>Naam</th><th>Kaam</th><th>Pay</th><th class="num">OT/hr</th><th>Status</th><th></th></tr>
+    ${ws.map(w => `<tr><td><b>${esc(w.name)}</b><div class="small muted">${esc(w.phone || '')}</div></td><td>${esc(w.role || '')}</td>
+      <td>${rs(w.rate)}${w.payType === 'monthly' ? '/mo' : '/day'}</td><td class="num">${num(w.otRate) ? rs(w.otRate) : '—'}</td>
+      <td>${w.active === false ? '<span class="pill p-grey">Inactive</span>' : '<span class="pill p-ok">Active</span>'}</td>
+      <td><button class="sm" onclick="workerModal('${w.id}')">Edit</button><button class="sm" onclick="toggleActive('${w.id}')">${w.active === false ? 'Activate' : 'Inactive'}</button>
+      <button class="sm del" onclick="delWorker('${w.id}')">Delete</button></td></tr>`).join('')}</table>` : '<div class="empty">Abhi koi worker nahi.</div>'}</div>`;
+}
+window.workerModal = id => {
+  const w = id ? S.wl.find(x => x.id === id) : null;
+  openModal({title: w ? 'Edit — ' + w.name : 'Naya worker',
+    body: `<label>Naam<input name="nm" required value="${esc(w?.name)}"></label>
+      <div class="two"><label>Kaam<input name="role" value="${esc(w?.role)}" placeholder="Winding, Assembly…"></label><label>Phone<input name="ph" type="tel" value="${esc(w?.phone)}"></label></div>
+      <div class="two"><label>Pay type<select name="pt"><option value="daily" ${w?.payType !== 'monthly' ? 'selected' : ''}>Daily wage</option><option value="monthly" ${w?.payType === 'monthly' ? 'selected' : ''}>Monthly salary</option></select></label>
+      <label>Rate ₹ (per day / month)<input name="rate" type="number" min="0" step="1" required value="${w ? esc(w.rate) : ''}"></label></div>
+      <div class="two"><label>OT ₹ per hour<input name="ot" type="number" min="0" step="1" value="${w && num(w.otRate) ? esc(w.otRate) : ''}"></label><label>Joining date<input name="jd" type="date" value="${esc(w?.joined || '')}"></label></div>`,
+    onSubmit: async f => {
+      const name = val(f, 'nm').trim(); if (!name) return 'Naam daalo.';
+      if (S.wl.some(x => x.id !== w?.id && String(x.name).toLowerCase() === name.toLowerCase())) return 'Is naam ka worker pehle se hai. Naam ke saath kuch add karo (jaise "Ramesh 2").';
+      const ref = w ? doc(db, 'workers', w.id) : doc(collection(db, 'workers'));
+      const b = writeBatch(db);
+      b.set(ref, {name: name.slice(0, 80), role: val(f, 'role').trim().slice(0, 60), active: w ? w.active !== false : true});
+      b.set(doc(db, 'pay', ref.id), {payType: val(f, 'pt') === 'monthly' ? 'monthly' : 'daily', rate: Math.max(0, num(val(f, 'rate'))), otRate: Math.max(0, num(val(f, 'ot'))), phone: val(f, 'ph').trim().slice(0, 20), joined: val(f, 'jd')});
+      bg(b.commit()); toast('✓ Saved'); loadWorkers();
+    }});
+};
+window.toggleActive = id => { const w = S.wl.find(x => x.id === id); bg(setDoc(doc(db, 'workers', id), {active: w.active === false}, {merge: true})); loadWorkers(); };
+window.delWorker = id => { const w = S.wl.find(x => x.id === id);
+  confirmDelete(w.name, '<p class="small"><b>Uski saari attendance aur advance bhi delete hogi.</b> Sirf kaam chhoda hai toh Inactive karo.</p>', async () => {
+    if (!navigator.onLine) throw new Error('Worker delete karne ke liye internet chahiye.');
+    const [a, ad] = await Promise.all([getDocs(query(collection(db, 'attendance'), where('workerId', '==', id))), getDocs(query(collection(db, 'advances'), where('workerId', '==', id)))]);
+    const refs = [...a.docs.map(d => d.ref), ...ad.docs.map(d => d.ref), doc(db, 'pay', id), doc(db, 'workers', id)];
+    for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+    toast('Deleted'); loadWorkers();
+  }); };
+</script>
+</body>
+</html>
