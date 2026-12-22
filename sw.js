@@ -1,5 +1,5 @@
 // Offline support: app files cache mein rehti hain, taaki net na ho tab bhi app khule.
-const CACHE = 'attendance-v6';
+const CACHE = 'attendance-v8';
 const SHELL = ['./', 'index.html', 'config.js', 'i18n.js', 'manifest.json', 'cover.jpg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

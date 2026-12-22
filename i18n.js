@@ -64,6 +64,8 @@ const W = {
   naam: 'नाम', phone: 'फ़ोन', type: 'टाइप', status: 'हालत', amount: 'रकम', baad: 'बाद', mark: 'मार्क', chuke: 'चुके', jiska: 'जिसका', number: 'नंबर', registered: 'रजिस्टर्ड', galat: 'गलत',
   hazri: 'हाज़िरी', isi: 'इसी', usi: 'उसी', jis: 'जिस', banaye: 'बनाए', sabse: 'सबसे', wala: 'वाला', har: 'हर', bacha: 'बचा', chhod: 'छोड़', de: 'दे', saath: 'साथ', jaise: 'जैसे',
   adv: 'एडवांस', net: 'देना', jaye: 'जाए', records: 'रिकॉर्ड', record: 'रिकॉर्ड', hr: 'घंटा',
+  shift: 'शिफ्ट', ravivar: 'रविवार', ravi: 'रवि', apne: 'अपने',
+  badlav: 'बदलाव', badla: 'बदला', badle: 'बदले', baar: 'बार', mita: 'मिटा', likha: 'लिखा',
   // din aur mahine
   sun: 'रवि', mon: 'सोम', tue: 'मंगल', wed: 'बुध', thu: 'गुरु', fri: 'शुक्र', sat: 'शनि',
   january: 'जनवरी', february: 'फ़रवरी', march: 'मार्च', april: 'अप्रैल', may: 'मई', june: 'जून', july: 'जुलाई', august: 'अगस्त', september: 'सितंबर', october: 'अक्टूबर', november: 'नवंबर', december: 'दिसंबर',

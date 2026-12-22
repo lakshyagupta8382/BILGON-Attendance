@@ -102,6 +102,11 @@
   #dlgErr{color:var(--bad);font-weight:600}
   #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw;z-index:20;text-align:center}
   #toast.show{opacity:1} #toast.bad{background:var(--bad)}
+  .hrs.otb{background:#fff7ed;color:#c2410c}.warn{color:#c2410c}
+  .ck{display:flex;align-items:center;gap:8px;font-weight:600}.ck input{width:auto;margin:0}
+  .chg{font-size:11px;font-weight:700;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;border-radius:20px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+  .lg{padding:8px 2px;border-bottom:1px solid var(--line)}.lg.chg2{background:#fffbeb}.lg s{color:var(--muted)}
+  .seg2{display:flex;gap:6px;margin:8px 0}.seg2 button{flex:1;padding:8px;border:1px solid var(--line);background:#fff;border-radius:10px;font-weight:600}.seg2 button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 </style>
 </head>
 <body>
@@ -208,7 +213,7 @@ onAuthStateChanged(auth, async user => {
 });
 
 /* ---------------- tabs ---------------- */
-const TABS = [['day','Attendance'], ['month','Report'], ['adv','Advance'], ['workers','Workers'], ['models','Models']];
+const TABS = [['day','Attendance'], ['month','Report'], ['log','Badlav'], ['adv','Advance'], ['workers','Workers'], ['models','Models']];
 function renderTabs(){
   const t = S.role === 'admin' ? TABS : TABS.slice(0, 1);
   $('#tabs').innerHTML = t.map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('');
@@ -218,7 +223,7 @@ function renderTabs(){
 function go(k){
   S.tab = k; stopWatch();
   $('#tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.k === k));
-  if (k === 'day') watchDay(); else if (k === 'month') loadMonth(S.month); else if (k === 'adv') loadAdv(S.advMonth); else if (k === 'models') loadModels(); else loadWorkers();
+  if (k === 'day') watchDay(); else if (k === 'month') loadMonth(S.month); else if (k === 'adv') loadAdv(S.advMonth); else if (k === 'log') loadLog(S.logMonth || S.month); else if (k === 'models') loadModels(); else loadWorkers();
 }
 function stopWatch(){ S.unsubs.forEach(u => u()); S.unsubs = []; }
 
@@ -256,15 +261,26 @@ function hours(r){                                                              
 const hm = m => m >= 60 ? Math.floor(m / 60) + ' ghanta ' + (m % 60 ? (m % 60) + ' min' : '') : m + ' min';
 
 /* ---- settings (owner set karta hai): lunch kitne minute ka, late pe kitna katna ---- */
-S.set = {lunchMins: 60, lunchCut: 0};
+S.set = {lunchMins: 60, lunchCut: 0, shift: 8, sunOT: true};
+/* ---- Overtime apne aap: shift (8 ghante) se zyada kaam = OT. Ravivar ko jitna kaam, sab OT ---- */
+const isSun = d => parse(d).getDay() === 0;
+function otOf(r, date){
+  if (!r) return 0; const d = date || r.date, sh = num(S.set.shift) || 8, h = hours(r);
+  const sun = S.set.sunOT !== false && d && isSun(d) && (r.s === 'P' || r.s === 'H' || h !== null);
+  if (h === null) return sun ? (r.s === 'H' ? sh / 2 : r.s === 'P' ? sh : 0) : num(r.ot);   // time nahi likha: purana haath wala OT
+  return sun ? h : Math.max(0, r2(h - sh));
+}
 async function loadSettings(){ try { const d = await getDoc(doc(db, 'meta', 'att_settings')); if (d.exists()) S.set = {...S.set, ...d.data()}; if (S.tab === 'day') renderDay(); } catch (e) {} }
-window.settingsModal = () => openModal({title: '🍱 Lunch setting',
-  body: `<label>Lunch break kitne minute ka hai<input name="lm" type="number" min="0" max="240" step="5" value="${num(S.set.lunchMins)}"></label>
+window.settingsModal = () => openModal({title: '⚙ Setting',
+  body: `<div class="two"><label>Shift kitne ghante ki<input name="sh" type="number" min="1" max="16" step="0.5" value="${num(S.set.shift) || 8}"></label><label class="ck" style="align-self:end"><input type="checkbox" name="sun" ${S.set.sunOT !== false ? 'checked' : ''}> Ravivar ka kaam = OT</label></div>
+    <p class="small muted" style="margin:-4px 0 10px">Shift se zyada kaam apne aap OT. Ravivar ko jitne ghante kaam kiya, sab OT (daily wale ko us din ki dihadi nahi, monthly wale ko Ravivar ki chutti ka paisa milta rehta hai).</p>
+    <label>Lunch break kitne minute ka hai<input name="lm" type="number" min="0" max="240" step="5" value="${num(S.set.lunchMins)}"></label>
     <label>Lunch se late aane pe katna (₹ per ghanta late) <input name="lc" type="number" min="0" step="1" value="${num(S.set.lunchCut) || ''}" placeholder="0 = mat kaato, sirf dikhao"></label>
     <p class="small muted" style="margin:0">Jaise lunch 60 min hai aur worker 2 ghante baad aaya, toh 60 min late. ₹50/ghanta rakha toh ₹50 salary se katega.</p>`,
   onSubmit: async f => {
     const lm = Math.max(0, Math.min(240, Math.round(num(val(f, 'lm'))))), lc = Math.max(0, Math.round(num(val(f, 'lc'))));
-    await setDoc(doc(db, 'meta', 'att_settings'), {lunchMins: lm, lunchCut: lc}); S.set = {lunchMins: lm, lunchCut: lc}; toast('✓ Saved'); renderDay();
+    const sh = Math.max(1, Math.min(16, num(val(f, 'sh')) || 8)), sun = !!f.querySelector('[name=sun]').checked;
+    await setDoc(doc(db, 'meta', 'att_settings'), {lunchMins: lm, lunchCut: lc, shift: sh, sunOT: sun}); S.set = {lunchMins: lm, lunchCut: lc, shift: sh, sunOT: sun}; toast('✓ Saved'); renderDay();
   }});
 const modelName = id => (S.models.find(m => m.id === id) || {}).name || '(model hata diya)';
 const pcs = r => (r && r.prod || []).reduce((s, x) => s + num(x.q), 0);
@@ -283,6 +299,8 @@ function watchDay(){
     snap.docs.forEach(d => { const x = d.data(); rec[x.workerId] = x; if (d.metadata.hasPendingWrites) pend[x.workerId] = 1; });
     S.records = rec; S.pending = pend; renderDay();
   }, fail));
+  S.dayLog = [];
+  if (S.role === 'admin') S.unsubs.push(onSnapshot(query(collection(db, 'att_log'), where('date', '==', S.date)), snap => { S.dayLog = snap.docs.map(d => d.data()); renderDay(); }, () => {}));
 }
 function setDate(d){ if (!headOk(d)) { toast('Head sirf aaj aur pichle ' + CONFIG.headBackDays + ' din ki attendance laga sakta hai.'); renderDay(); return; } S.date = d; stopWatch(); watchDay(); }
 window.shiftDay = n => { const d = parse(S.date); d.setDate(d.getDate() + n); setDate(ymd(d)); };
@@ -306,21 +324,22 @@ function renderDay(){
   <div class="counts"><span>✅ P ${cnt.P}</span><span>🌗 H ${cnt.H}</span><span>❌ A ${cnt.A}</span><span>🟣 L ${cnt.L}</span><span>Off ${cnt.O}</span><span class="muted">Baaki ${cnt.none}</span></div>
   <div class="daysum"><div><b>${fmt(totalPcs)}</b><span>Aaj ke pieces</span></div><div><b>${fmt(totalHrs)} h</b><span>Total ghante</span></div>
     <div class="dm">${Object.keys(byModel).length ? Object.keys(byModel).map(m => `<span>${esc(modelName(m))}: <b>${fmt(byModel[m])}</b></span>`).join('') : '<span class="muted">Abhi koi production entry nahi</span>'}</div></div>
-  <div class="lunchbar"><span>🍱 Lunch: <b>${num(S.set.lunchMins)} min</b>${lateN ? ` · <span class="bad">⚠ ${lateN} late aaye</span>` : ''}${outN ? ` · ${outN} abhi lunch pe` : ''}</span>${S.role === 'admin' ? '<button class="sm" onclick="settingsModal()">⚙ Setting</button>' : ''}</div>
+  <div class="lunchbar"><span>⏱ Shift <b>${fmt(num(S.set.shift) || 8)} h</b>${isSun(S.date) && S.set.sunOT !== false ? ' · <b class="warn">Ravivar: sab OT</b>' : ''} · 🍱 Lunch: <b>${num(S.set.lunchMins)} min</b>${lateN ? ` · <span class="bad">⚠ ${lateN} late aaye</span>` : ''}${outN ? ` · ${outN} abhi lunch pe` : ''}</span>${S.role === 'admin' ? '<button class="sm" onclick="settingsModal()">⚙ Setting</button>' : ''}</div>
   ${ws.length ? `<div class="two"><button class="primary wide" onclick="markAll()">✔ Baaki sab Present</button><button class="wide" onclick="lunchAll()">🍱 Sab lunch gaye</button></div>` + ws.map(w => card(w, recs[w.id] || {})).join('')
     : `<div class="empty">Koi worker nahi. ${S.role === 'admin' ? 'Workers tab mein add karo.' : 'Owner se workers add karwao.'}</div>`}`;
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (deferred && !typing()) { deferred = false; renderDay(); } }, 60));
 
 function card(w, r){
-  const h = hours(r), p = r.prod || [];
+  const h = hours(r), p = r.prod || [], ot = otOf(r, S.date);
   const st = (r.s || r.in || p.length) ? (S.pending[w.id] ? '<span class="sv pend">⏳ sync baaki</span>' : '<span class="sv">✓ saved</span>') : '';
-  return `<div class="wcard"><div class="wtop"><div><b>${esc(w.name)}</b><div class="small muted">${esc(w.role || '')}${S.role === 'admin' && r.by ? ' · by ' + esc(r.by) : ''}</div></div>${st}</div>
+  const hc = S.role === 'admin' ? (S.dayLog || []).filter(l => l.workerId === w.id && l.by === 'head' && l.from && l.field !== 's').length : 0;
+  return `<div class="wcard"><div class="wtop"><div><b>${esc(w.name)}</b>${hc ? ` <span class="chg" onclick="go('log')">✎ Head ne ${hc} baar time badla</span>` : ''}<div class="small muted">${esc(w.role || '')}${S.role === 'admin' && r.by ? ' · by ' + esc(r.by) : ''}</div></div>${st}</div>
   <div class="seg">${['P','H','A','L','O'].map(s => `<button class="${s} ${r.s === s ? 'on' : ''}" onclick="mark('${w.id}','${s}')">${s === 'O' ? 'Off' : s}</button>`).join('')}</div>
   <div class="times">
     <div class="tbox"><span>Aaya</span><input type="time" value="${esc(r.in || '')}" onchange="setTime('${w.id}','in',this.value)"><button class="sm" onclick="stamp('${w.id}','in')">Abhi</button></div>
     <div class="tbox"><span>Gaya</span><input type="time" value="${esc(r.out || '')}" onchange="setTime('${w.id}','out',this.value)"><button class="sm" onclick="stamp('${w.id}','out')">Abhi</button></div>
-    <div class="hrs"><b>${h === null ? '—' : fmt(h) + ' h'}</b><span>Kaam</span></div>
+    <div class="hrs${ot > 0 ? ' otb' : ''}"><b>${h === null ? '—' : fmt(h) + ' h'}</b><span>${ot > 0 ? 'OT ' + fmt(ot) + ' h' : 'Kaam'}</span></div>
   </div>
   ${(r.s === 'P' || r.s === 'H' || r.lo) ? `<div class="times lunch">
     <div class="tbox"><span>🍱 Lunch gaya</span><input type="time" value="${esc(r.lo || '')}" onchange="setTime('${w.id}','lo',this.value)"><button class="sm" onclick="stamp('${w.id}','lo')">Abhi</button></div>
@@ -328,8 +347,7 @@ function card(w, r){
     ${lunchBadge(r)}
   </div>` : ''}
   <div class="prodline" onclick="prodModal('${w.id}')"><div>🔧 ${p.length ? `<b>${fmt(pcs(r))} pcs</b> <span class="small muted">${p.map(x => `${esc(modelName(x.m))} ×${fmt(x.q)}`).join(', ')}</span>` : '<span class="muted">Production: kuch nahi</span>'}</div><button class="sm">${p.length ? 'Edit' : '+ Pieces'}</button></div>
-  <details ${S.open[w.id] ? 'open' : ''} ontoggle="S.open['${w.id}']=this.open"><summary>OT · Note ${r.ot || r.note ? '✎' : ''}</summary><div class="more">
-    <label>OT hrs<input type="number" step="0.5" min="0" id="ot${w.id}" value="${r.ot || ''}"></label>
+  <details ${S.open[w.id] ? 'open' : ''} ontoggle="S.open['${w.id}']=this.open"><summary>Note ${r.note ? '✎' : ''}</summary><div class="more">
     <label class="full2">Note<input id="nt${w.id}" value="${esc(r.note || '')}"></label>
     <button class="primary" onclick="saveMore('${w.id}')">Save</button></div></details></div>`;
 }
@@ -343,15 +361,29 @@ function writeRec(wid, rec){
   const ref = doc(db, 'attendance', S.date + '_' + wid);
   const prod = (rec.prod || []).map(x => ({m: String(x.m), q: Math.round(num(x.q))})).filter(x => x.m && x.q > 0).slice(0, 30);
   const tm = v => /^\d{2}:\d{2}$/.test(String(v || '')) ? String(v) : '';
-  const data = {date: S.date, workerId: wid, s: rec.s || '', in: tm(rec.in), out: tm(rec.out), lo: tm(rec.lo), li: tm(rec.li), ot: num(rec.ot) > 0 ? Math.min(24, num(rec.ot)) : 0,
+  const data = {date: S.date, workerId: wid, s: rec.s || '', in: tm(rec.in), out: tm(rec.out), lo: tm(rec.lo), li: tm(rec.li), ot: Math.min(24, r2(otOf({...rec, s: rec.s || ''}, S.date))) || 0,
     note: String(rec.note || '').slice(0, 200), prod, by: S.role === 'admin' ? 'owner' : 'head', at: serverTimestamp()};
+  logChanges(wid, cur(wid), data);
   if (!data.s && !data.in && !data.out && !data.lo && !data.li && !data.ot && !data.note && !prod.length) return deleteDoc(ref);
   return setDoc(ref, data);
+}
+/* ---- Badlav ka record: har baar time / hazri badli toh kaun, kab, kya se kya — mitaya nahi ja sakta (sirf owner dekhta hai) ---- */
+const fmtD = d => parse(d).toLocaleDateString('en-IN', {day: '2-digit', month: 'short'});
+const LOGF = {s: 'Hazri', in: 'Aaya', out: 'Gaya', lo: 'Lunch gaya', li: 'Lunch se aaya'};
+const HOW = {abhi: '"Abhi" button', auto: 'P dabane pe apne aap', haath: 'haath se', all: 'sab ek saath'};
+function logChanges(wid, prev, next){
+  const how = S.how || 'haath'; S.how = '';
+  const by = S.role === 'admin' ? 'owner' : 'head', at = serverTimestamp();
+  Object.keys(LOGF).forEach(f => {
+    const a = String(prev[f] || ''), b = String(next[f] || '');
+    if (a === b) return;
+    bg(setDoc(doc(collection(db, 'att_log')), {date: S.date, workerId: wid, field: f, from: a, to: b, how, by, on: today(), at}));
+  });
 }
 const cur = wid => S.records[wid] || {};
 // P / H dabate hi "Aaya" ka time apne aap (sirf aaj ki date pe, aur agar pehle se time nahi hai)
 window.mark = (wid, s) => {
-  const c = cur(wid), ns = c.s === s ? '' : s, n = {...c, s: ns};
+  const c = cur(wid), ns = c.s === s ? '' : s, n = {...c, s: ns}; S.how = 'auto';
   if ((ns === 'P' || ns === 'H') && !c.in && S.date === today()) { n.in = nowHM(); toast('✓ ' + (S.workers.find(w => w.id === wid)?.name || '') + ' — Aaya: ' + n.in); }
   bg(writeRec(wid, n));
 };
@@ -359,17 +391,17 @@ window.lunchAll = () => {
   if (S.date !== today()) { toast('Ye sirf aaj ki date pe chalta hai.'); return; }
   const list = S.workers.filter(w => { const c = cur(w.id); return (c.s === 'P' || c.s === 'H') && !c.lo && !c.out; });
   if (!list.length) { toast('Koi present worker baaki nahi jiska lunch lagana ho.'); return; }
-  const t = nowHM(); list.forEach(w => bg(writeRec(w.id, {...cur(w.id), lo: t}))); toast('🍱 ' + list.length + ' log lunch gaye: ' + t);
+  const t = nowHM(); list.forEach(w => { S.how = 'all'; bg(writeRec(w.id, {...cur(w.id), lo: t})); }); toast('🍱 ' + list.length + ' log lunch gaye: ' + t);
 };
-window.setTime = (wid, k, v) => { const c = cur(wid); const n = {...c, [k]: v}; if (k === 'in' && v && !c.s) n.s = 'P'; bg(writeRec(wid, n)); };
+window.setTime = (wid, k, v) => { const c = cur(wid); const n = {...c, [k]: v}; if (k === 'in' && v && !c.s) n.s = 'P'; S.how = 'haath'; bg(writeRec(wid, n)); };
 window.stamp = (wid, k) => {
   if (S.date !== today()) { toast('"Abhi" sirf aaj ki date pe chalta hai. Time haath se bharo.'); return; }
   const c = cur(wid); const n = {...c, [k]: nowHM()}; if (k === 'in' && !c.s) n.s = 'P';
-  bg(writeRec(wid, n)); toast(({in: 'Aaya: ', out: 'Gaya: ', lo: '🍱 Lunch gaya: ', li: 'Lunch se aaya: '})[k] + nowHM());
+  S.how = 'abhi'; bg(writeRec(wid, n)); toast(({in: 'Aaya: ', out: 'Gaya: ', lo: '🍱 Lunch gaya: ', li: 'Lunch se aaya: '})[k] + nowHM());
 };
 window.saveMore = wid => {
   const c = cur(wid);
-  const n = {...c, ot: $('#ot' + wid).value, note: $('#nt' + wid).value};
+  const n = {...c, note: $('#nt' + wid).value};
   document.activeElement?.blur?.(); deferred = false; S.open[wid] = false;
   bg(writeRec(wid, n)); renderDay();
 };
@@ -377,7 +409,7 @@ window.markAll = () => {
   const list = S.workers.filter(w => !cur(w.id).s);
   if (!list.length) { toast('Sab already mark ho chuke hain.'); return; }
   const t = S.date === today() ? nowHM() : '';
-  list.forEach(w => { const c = cur(w.id); bg(writeRec(w.id, {...c, s: 'P', in: c.in || t})); });
+  list.forEach(w => { const c = cur(w.id); S.how = 'all'; bg(writeRec(w.id, {...c, s: 'P', in: c.in || t})); });
   if (t) toast('✓ ' + list.length + ' Present — Aaya: ' + t);
 };
 function prodRow(m = '', q = ''){
@@ -420,21 +452,48 @@ async function fetchMonth(ym){
 }
 /* Daily: rate × (P + ½H).  Monthly: salary ÷ days-in-month × (P + ½H + Off).  OT = hrs × OT rate.  Minus that month's advances. */
 function summary(w, d, ym){
-  const c = {P:0, H:0, A:0, L:0, O:0, ot:0, marked:0, hrs:0, pcs:0, prod:{}, late:0, lateDays:0};
+  const c = {P:0, H:0, A:0, L:0, O:0, sun:0, ot:0, marked:0, hrs:0, pcs:0, prod:{}, late:0, lateDays:0};
   d.att.forEach(a => {
     if (a.workerId !== w.id) return;
-    if (a.s) { c[a.s]++; c.marked++; }
-    c.ot += num(a.ot); c.hrs += hours(a) || 0;
+    const sunW = S.set.sunOT !== false && isSun(a.date) && (a.s === 'P' || a.s === 'H');
+    if (a.s) { if (sunW) c.sun++; else c[a.s]++; c.marked++; }
+    c.ot += otOf(a); c.hrs += hours(a) || 0;
     const lt = lunchLate(a); if (lt) { c.late += lt; c.lateDays++; }
     (a.prod || []).forEach(x => { c.prod[x.m] = (c.prod[x.m] || 0) + num(x.q); c.pcs += num(x.q); });
     if (a.prod && a.prod.length) c.marked++;
   });
   const workDays = c.P + 0.5 * c.H, rate = num(w.rate);
-  const base = w.payType === 'monthly' ? rate / daysInMonth(ym) * (workDays + c.O) : rate * workDays;
+  const base = w.payType === 'monthly' ? rate / daysInMonth(ym) * (workDays + c.O + c.sun) : rate * workDays;   // Ravivar ka kaam: monthly ko chutti ka paisa + OT, daily ko sirf OT
   const otPay = c.ot * num(w.otRate);
   const adv = d.advances.filter(a => a.workerId === w.id).reduce((s, a) => s + num(a.amount), 0);
   const cut = r2(c.late / 60 * num(S.set.lunchCut));   // lunch late ka katna (setting 0 ho toh 0)
   return Object.assign(c, {base: r2(base), otPay: r2(otPay), adv, cut, net: r2(base + otPay - adv - cut)});
+}
+/* ================= BADLAV TAB (owner) ================= */
+window.loadLog = async ym => {
+  if (!ym) return; S.logMonth = ym; loading();
+  try {
+    const [ls, ws] = await Promise.all([getDocs(query(collection(db, 'att_log'), where('date', '>=', ym + '-01'), where('date', '<=', ym + '-31'))), getDocs(collection(db, 'workers'))]);
+    S.log = ls.docs.map(d => d.data()); S.logW = Object.fromEntries(ws.docs.map(d => [d.id, d.data().name]));
+    renderLog();
+  } catch (e) { fail(e); }
+};
+window.logFilter = v => { S.logOnly = v; renderLog(); };
+function renderLog(){
+  const ym = S.logMonth, who = id => S.logW[id] || '(worker hataya)', ts = l => l.at && l.at.seconds ? new Date(l.at.seconds * 1000) : null;
+  const all = S.log.slice().sort((a, b) => (ts(b)?.getTime() || 0) - (ts(a)?.getTime() || 0));
+  const head = all.filter(l => l.by === 'head'), changed = head.filter(l => l.from && l.field !== 's'), manual = head.filter(l => l.how === 'haath' && l.field !== 's'), late = head.filter(l => l.on && l.on > l.date);
+  const per = {}; changed.forEach(l => { per[l.workerId] = (per[l.workerId] || 0) + 1; });
+  const show = S.logOnly === 'all' ? all : S.logOnly === 'manual' ? manual : changed;
+  const tm = d => d ? d.toLocaleString('en-IN', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
+  $('#view').innerHTML = `
+  <div class="bar"><h2>📝 Badlav ka record</h2><input type="month" value="${ym}" onchange="loadLog(this.value)"></div>
+  <p class="small muted">Head jab bhi time ya hazri lagata / badalta hai, yahan apne aap likha jata hai. Ise koi mita nahi sakta.</p>
+  <div class="tot"><div><b class="${changed.length ? 'bad' : ''}">${changed.length}</b><span>Head ne time badla</span></div><div><b>${manual.length}</b><span>Haath se time daala</span></div><div><b>${late.length}</b><span>Baad mein (pichhle din ka) badla</span></div></div>
+  ${Object.keys(per).length ? `<div class="box"><h3>Kis worker ka kitni baar badla</h3><table>${Object.entries(per).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<tr><td>${esc(who(id))}</td><td class="num"><b>${n}</b> baar</td></tr>`).join('')}</table></div>` : ''}
+  <div class="seg2"><button class="${!S.logOnly || S.logOnly === 'changed' ? 'on' : ''}" onclick="logFilter('changed')">Badle hue (${changed.length})</button><button class="${S.logOnly === 'manual' ? 'on' : ''}" onclick="logFilter('manual')">Haath se (${manual.length})</button><button class="${S.logOnly === 'all' ? 'on' : ''}" onclick="logFilter('all')">Sab (${all.length})</button></div>
+  <div class="box">${show.length ? show.map(l => `<div class="lg ${l.from && l.field !== 's' ? 'chg2' : ''}"><div><b>${esc(who(l.workerId))}</b> · ${esc(fmtD(l.date))} · ${LOGF[l.field] || l.field}: <s>${esc(l.from || '—')}</s> → <b>${esc(l.to || '—')}</b></div>
+      <div class="small muted">${l.by === 'head' ? 'Head' : 'Owner'} ne ${HOW[l.how] || 'haath se'} · ${tm(ts(l))}${l.on && l.on > l.date ? ' · <span class="bad">baad mein badla</span>' : ''}</div></div>`).join('') : '<div class="empty">Is mahine kuch nahi.</div>'}</div>`;
 }
 window.loadMonth = async ym => { if (!ym) return; loading(); try { S.mon = await fetchMonth(ym); S.month = ym; renderMonth(); } catch (e) { fail(e); } };
 function renderMonth(){
@@ -452,9 +511,9 @@ function renderMonth(){
   <div class="box"><h3>Salary — ${monthLabel(ym)}</h3>${rows.length ? `<table>
     <tr><th>Worker</th><th class="num">P</th><th class="num">H</th><th class="num">A</th><th class="num">L</th><th class="num">Off</th><th class="num">Ghante</th><th class="num">OT h</th><th class="num">Lunch late</th><th class="num">Salary</th><th class="num">OT ₹</th><th class="num">Adv</th>${num(S.set.lunchCut) ? '<th class="num">Late kata</th>' : ''}<th class="num">Net</th></tr>
     ${rows.map(({w, s}) => `<tr><td><b>${esc(w.name)}</b><div class="small muted">${w.payType === 'monthly' ? rs(w.rate) + '/mo' : rs(w.rate) + '/day'}</div></td>
-      <td class="num">${s.P}</td><td class="num">${s.H}</td><td class="num">${s.A}</td><td class="num">${s.L}</td><td class="num">${s.O}</td><td class="num">${fmt(s.hrs)}</td><td class="num">${fmt(s.ot)}</td><td class="num ${s.late ? 'bad' : ''}">${s.late ? hm(s.late) + '<div class="small">' + s.lateDays + ' din</div>' : '—'}</td>
+      <td class="num">${s.P}${s.sun ? `<div class="small">+${s.sun} Ravi</div>` : ''}</td><td class="num">${s.H}</td><td class="num">${s.A}</td><td class="num">${s.L}</td><td class="num">${s.O}</td><td class="num">${fmt(s.hrs)}</td><td class="num">${fmt(s.ot)}</td><td class="num ${s.late ? 'bad' : ''}">${s.late ? hm(s.late) + '<div class="small">' + s.lateDays + ' din</div>' : '—'}</td>
       <td class="num">${rs(s.base)}</td><td class="num">${rs(s.otPay)}</td><td class="num bad">${s.adv ? '−' + rs(s.adv) : '—'}</td>${num(S.set.lunchCut) ? `<td class="num bad">${s.cut ? '−' + rs(s.cut) : '—'}</td>` : ''}<td class="num"><b>${rs(s.net)}</b></td></tr>`).join('')}
-  </table><p class="small muted">Daily: rate × (P + ½H). Monthly: salary ÷ ${daysInMonth(ym)} × (P + ½H + Off); Absent aur Leave katte hain. OT = hours × OT rate. Ghante = Aaya se Gaya tak, lunch ka time hata ke. Lunch late = lunch ${num(S.set.lunchMins)} min se jitna zyada liya${num(S.set.lunchCut) ? ` (₹${num(S.set.lunchCut)} per ghanta kata)` : ' (sirf dikhaya, kata nahi)'}.</p>` : '<div class="empty">Koi data nahi.</div>'}</div>
+  </table><p class="small muted">Daily: rate × (P + ½H). Monthly: salary ÷ ${daysInMonth(ym)} × (P + ½H + Off); Absent aur Leave katte hain. OT apne aap: ${fmt(num(S.set.shift) || 8)} ghante se zyada kaam${S.set.sunOT !== false ? ', aur Ravivar ka saara kaam' : ''} ("+ Ravi" = Ravivar ko aaya). OT ₹ = OT ghante × OT rate. Ghante = Aaya se Gaya tak, lunch ka time hata ke. Lunch late = lunch ${num(S.set.lunchMins)} min se jitna zyada liya${num(S.set.lunchCut) ? ` (₹${num(S.set.lunchCut)} per ghanta kata)` : ' (sirf dikhaya, kata nahi)'}.</p>` : '<div class="empty">Koi data nahi.</div>'}</div>
   <div class="box"><h3>🔧 Production — ${monthLabel(ym)} (total ${fmt(allPcs)} pcs)</h3>${usedModels.length ? `<table>
     <tr><th>Worker</th>${usedModels.map(m => `<th class="num">${esc(m.name)}</th>`).join('')}<th class="num">Total</th><th class="num">Pcs / ghanta</th></tr>
     ${rows.filter(r => r.s.pcs).sort((a, b) => b.s.pcs - a.s.pcs).map(({w, s}) => `<tr><td><b>${esc(w.name)}</b></td>${usedModels.map(m => `<td class="num">${s.prod[m.id] ? fmt(s.prod[m.id]) : '—'}</td>`).join('')}
